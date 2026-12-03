@@ -800,7 +800,7 @@
       }
     }
   },
-  "memory": 536870912,
+  "memory": 134217728,
   "disk": 1073741824,
   "chat": {
     "prompt_modalities": {
