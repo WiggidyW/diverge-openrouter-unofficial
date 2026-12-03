@@ -60,7 +60,7 @@ full, with their schema.
 
 ## Building
 
-The crate takes the Diverge SDK by git at a pinned commit, so a build
+The crate takes the Diverge SDK from crates.io, so a build
 needs the network and nothing beside this directory:
 
 ```sh

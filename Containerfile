@@ -6,9 +6,9 @@
 # is why the loop touches nothing of the proxy's until `POST /run`
 # arrives: no database, no MCP session before then.
 #
-# Build from THIS directory. The crate takes the Diverge SDK by git at
-# a pinned commit, so the build needs the network and nothing beside
-# this directory:
+# Build from THIS directory. The crate takes the Diverge SDK from
+# crates.io, so the build needs the network and nothing beside this
+# directory:
 #
 #     podman build -f Containerfile .
 #
@@ -19,8 +19,8 @@
 FROM docker.io/library/rust:1.98.0-alpine3.24@sha256:a10e64dd139b7387337c7fbe8aca31b959b57b2fd4c8ae20a02cf1d6ea424dce AS build
 
 # `ring` (rustls' crypto) compiles C; build-base is the whole musl C
-# toolchain. git: the SDK is fetched from its repository.
-RUN apk add --no-cache build-base git
+# toolchain.
+RUN apk add --no-cache build-base
 
 WORKDIR /build
 
