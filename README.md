@@ -53,7 +53,7 @@ template's arguments may read the key.
 
 | version | digest |
 |---|---|
-| 1.0.0 | not released yet |
+| 1.0.0 | `sha256:808ec3c945c0f2e5740311931755f6f4f22647135a5bfc37c91c46c14486bda4` |
 
 [The image's document](.diverge/DIVERGE.md) states its arguments in
 full, with their schema.
