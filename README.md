@@ -102,8 +102,8 @@ keyring: see "The keyring".
 
 | image | where | version | digest |
 |---|---|---|---|
-| the keyring | `registry.diverge.network/ronald/openrouter-unofficial-keyring` | 1.0.0 | not released yet |
-| the agent | `registry.diverge.network/ronald/openrouter-unofficial-agent` | 1.0.1 | not released yet |
+| the keyring | [`registry.diverge.network/ronald/openrouter-unofficial-keyring`](https://diverge.network/registry/ronald/openrouter-unofficial-keyring) | 1.0.0 | not released yet |
+| the agent | [`registry.diverge.network/ronald/openrouter-unofficial-agent`](https://diverge.network/registry/ronald/openrouter-unofficial-agent) | 1.0.1 | not released yet |
 | the agent | the same | 1.0.0 | `sha256:808ec3c945c0f2e5740311931755f6f4f22647135a5bfc37c91c46c14486bda4` |
 
 The agent's 1.0.0 is from before the keyring: it declares none, and
