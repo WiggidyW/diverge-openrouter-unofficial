@@ -2,20 +2,20 @@
 {
   "type": "agent",
   "name": "openrouter-unofficial-agent",
-  "description": "An unofficial agent that runs a chat-completions loop against OpenRouter, with your own API key.",
+  "description": "An unofficial agent that runs a chat-completions loop against OpenRouter, with the API key in its keyring.",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Agent",
-    "description": "An agent running against OpenRouter.\n\nThe widest parameter set of any upstream, because OpenRouter fronts\nmany providers and exposes what each of them accepts.\n\n# Credentials\n\nOne: [`api_key`](Self::api_key), the OpenRouter API key, an\nargument like any other. It is held from registration for the\ncontainer's life and goes out as the bearer token of every fetch.",
+    "description": "An agent running against OpenRouter.\n\nThe widest parameter set of any upstream, because OpenRouter fronts\nmany providers and exposes what each of them accepts.\n\n# Credentials\n\nNone is an argument. The OpenRouter API key is in the agent's\nkeyring, a dependency tool every agent of this image declares and\nshares: see [`keyring`](crate::keyring). A run asks the keyring\nfor it, and it goes out as the bearer token of every fetch.",
     "type": "object",
     "properties": {
       "model": {
         "description": "The model to route to, in OpenRouter's `vendor/name` form.",
         "type": "string"
       },
-      "api_key": {
-        "description": "The OpenRouter API key: the bearer token of every completion\nthis agent asks for. Held from registration for the container's\nlife, and sent to OpenRouter and to nothing else. Not empty.",
-        "type": "string"
+      "keyring_manager": {
+        "description": "Whether the agent may manage the credential in its keyring:\nset the API key, and list the runs made on it. The agent has\nthe keyring either way. `false` leaves it no tool of the\nkeyring's to call. Required: neither is the default.",
+        "type": "boolean"
       },
       "system_prompt": {
         "description": "The system prompt's text, sent as the conversation's leading\nmessage.",
@@ -192,7 +192,7 @@
     },
     "required": [
       "model",
-      "api_key"
+      "keyring_manager"
     ],
     "$defs": {
       "Stop": {
@@ -821,7 +821,12 @@ tools are the MCP servers Diverge serves it.
 This image is not made, endorsed or supported by OpenRouter. You need
 your own OpenRouter account and API key, and its terms apply to you.
 
-Source: [github.com/WiggidyW/diverge-openrouter-unofficial](https://github.com/WiggidyW/diverge-openrouter-unofficial).
+Source: [github.com/WiggidyW/diverge-openrouter-unofficial](https://github.com/WiggidyW/diverge-openrouter-unofficial),
+in the folder [`openrouter-unofficial-agent`](https://github.com/WiggidyW/diverge-openrouter-unofficial/tree/main/openrouter-unofficial-agent).
+
+## What you need
+
+An OpenRouter API key, put in the agent's keyring.
 
 ## Arguments
 
@@ -830,37 +835,51 @@ A minimal template's arguments:
 ```json
 {
   "model": "vendor/name",
-  "api_key": "your OpenRouter API key"
+  "keyring_manager": false
 }
 ```
 
 - **`model`**, required: the model to route to, in OpenRouter's
   `vendor/name` form.
-- **`api_key`**, required, and not empty: the OpenRouter API key. It is
-  the bearer token of every completion the agent asks for, and it is
-  sent to OpenRouter and to nothing else.
+- **`keyring_manager`**, required, `true` or `false`: whether the
+  agent itself may change the credential in its keyring. See "The
+  keyring" below.
 - **`system_prompt`**: the text sent as the conversation's leading
   message.
-- **`dependencies`**: the tool containers the agent depends on, each a
-  dependency tool template.
+- **`dependencies`**: more tools for the agent, each a dependency tool
+  template.
 - **Everything else** is a sampling or routing parameter OpenRouter
   takes, passed through as given: see the schema above.
 
-## Credentials
+No credential is an argument.
 
-One: the argument `api_key`. It is part of the template's arguments,
-so whoever may read the template's arguments may read the key.
+## The keyring
 
-## The conversation
+Every agent made from this image comes with a keyring: a tool that
+holds one OpenRouter API key. All of them share it, and sign in from
+it. Its tools set the key and list the runs made on it. Neither shows
+the key.
 
-The conversation is kept in the agent's `instance` database: one
-agent, one conversation. A run resumes it, and it is saved at every
-point it is whole, so a container that stops loses nothing that was
-finished.
+**Set the key in the keyring before the first run.** An agent whose
+keyring holds none cannot run. Whatever has the keyring's tools can
+set it: an agent with `keyring_manager: true`, or anything else that
+declares the keyring, as its own document says how.
 
-A message sent while a run is going is not lost and does not start a
-second run: it joins the run, beside the next tool response where the
-model has called a tool, or as the next turn where it has not.
+`keyring_manager` decides whether the agent itself gets those tools.
+With `false` it signs in from the keyring and cannot change what is in
+it. With `true` it can.
 
-It takes chat, with images, audio and files. It takes no structured
-decisions.
+## Using it
+
+- **One agent is one conversation.** Each message continues it.
+- **It takes text, images, audio and files.** It takes no structured
+  decisions.
+- **A message sent while the agent is working joins what it is
+  doing.**
+
+## What to know before you rely on it
+
+- **A run fails if the key is refused, or the account is out of
+  credits.** The run's fatal notification carries what OpenRouter
+  said, and the keyring's run history records which of the two it
+  was.

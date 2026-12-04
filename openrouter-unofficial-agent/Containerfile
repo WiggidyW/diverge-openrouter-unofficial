@@ -6,11 +6,11 @@
 # is why the loop touches nothing of the proxy's until `POST /run`
 # arrives: no database, no MCP session before then.
 #
-# Build from THIS directory. The crate takes the Diverge SDK from
-# crates.io, so the build needs the network and nothing beside this
-# directory:
+# Build from the REPOSITORY ROOT, which is the workspace: the crates
+# take the Diverge SDK from crates.io, so the build needs the network
+# and nothing beside the repository:
 #
-#     podman build -f Containerfile .
+#     podman build -f openrouter-unofficial-agent/Containerfile .
 #
 # Digests pinned from Docker Hub; bump deliberately.
 
@@ -24,11 +24,14 @@ RUN apk add --no-cache build-base
 
 WORKDIR /build
 
+# The workspace, whole: its manifest names both crates, so both are
+# there, and this one is built.
 COPY Cargo.toml Cargo.lock ./
-COPY src src
+COPY openrouter-unofficial-agent openrouter-unofficial-agent
+COPY openrouter-unofficial-keyring openrouter-unofficial-keyring
 
-# --locked: the versions the lockfile beside the crate resolved.
-RUN cargo build --release --locked
+# --locked: the versions the workspace's lockfile resolved.
+RUN cargo build --release --locked -p openrouter-unofficial-agent
 
 # alpine:latest, by digest.
 FROM docker.io/library/alpine@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
@@ -36,7 +39,7 @@ FROM docker.io/library/alpine@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db8
 COPY --from=build /build/target/release/openrouter-unofficial-agent /usr/local/bin/openrouter-unofficial-agent
 
 # The image's arguments schema and its description, read by the proxy.
-COPY .diverge /.diverge
+COPY openrouter-unofficial-agent/.diverge /.diverge
 
 # The loop's own server, on the loopback: 8080, or whatever `PORT`
 # names. Nothing is exposed — the proxy the host injects is the only

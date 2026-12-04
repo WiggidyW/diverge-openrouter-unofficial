@@ -13,8 +13,8 @@
 //! /register` is that value, told once for the container's life
 //! before any loop — a run before it is refused. Its tool calls go
 //! through the proxy's MCP
-//! server; its key is the argument `api_key`, held from the
-//! registration for the container's life; the history it
+//! server; its key is its keyring's, asked for at the start of every
+//! run; the history it
 //! resumes from, and leaves behind, is one row in the caller's
 //! database, reached through the proxy's loopback pgwire.
 //!
@@ -47,6 +47,7 @@ mod claim;
 mod continuation;
 mod fetch;
 mod history;
+mod keyring;
 mod r#loop;
 mod queue;
 mod registration;
@@ -243,9 +244,37 @@ async fn run(
         .await);
     }
 
-    // The key, as the agent was registered with it: the container's
-    // for its life.
-    let api_key = agent.api_key.clone();
+    // The key: the keyring's to hand over, asked now, and again at
+    // the start of every run.
+    let credential = match keyring::credentials(&agent.model).await {
+        Ok(credentials) => credentials.into_iter().next(),
+        Err(error) => {
+            return Err(refuse(
+                generation,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                serde_json::json!({
+                    "kind": "keyring",
+                    "error": error,
+                }),
+            )
+            .await);
+        }
+    };
+    let Some(credential) = credential else {
+        return Err(refuse(
+            generation,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            serde_json::json!({
+                "kind": "credentials",
+                "error": "the keyring holds no OpenRouter API key: set one in it",
+            }),
+        )
+        .await);
+    };
+    let api_key = credential.credential.clone();
+    // What the keyring is told of the run, when it is over: see
+    // [`reported`].
+    let model = agent.model.clone();
 
     let pool = match sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -290,6 +319,7 @@ async fn run(
     {
         Ok(items) => items,
         Err(error) => {
+            reported(&credential, &model, Some(&error), false).await;
             return Err(refuse(generation, StatusCode::INTERNAL_SERVER_ERROR, error.message()).await);
         }
     };
@@ -310,6 +340,7 @@ async fn run(
             None
         }
         Some(Err(error)) => {
+            reported(&credential, &model, Some(&error), false).await;
             return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(error.message())));
         }
     };
@@ -318,12 +349,17 @@ async fn run(
         // The lock lives here now: it drops when the stream does.
         let _claim = claim;
         let mut items = items;
+        // Whether the model has spoken in this run: what a failure
+        // is told to the keyring as, partial or up front.
+        let mut spoke = false;
         if let Some(chunk) = first {
+            spoke |= assistant_chunk(&chunk);
             yield Ok(event(&chunk));
         }
         while let Some(item) = items.next().await {
             match item {
                 Ok(Item::Chunk(chunk)) => {
+                    spoke |= assistant_chunk(&chunk);
                     yield Ok(event(&chunk));
                 }
                 Ok(Item::Rest(history)) => {
@@ -335,20 +371,82 @@ async fn run(
                 }
                 Err(error) => {
                     yield Ok(event(&notification(error.message(), true)));
+                    reported(&credential, &model, Some(&error), spoke).await;
                     return;
                 }
             }
         }
+        reported(&credential, &model, None, spoke).await;
     }))
+}
+
+/// Tell the keyring what became of the run on `credential`, and wait
+/// for it: the last thing a run does, when everything else of it is
+/// done. The rules:
+///
+/// 1. **A run that ended with no error is a `success`.**
+/// 2. **A run that failed for the key is told as that**: see
+///    [`status`]. With it, whether the model had spoken first,
+///    `spoke`: a failure that is partial, or one up front.
+/// 3. **A run that failed for anything else is not told**: the key
+///    was not at fault, and the keyring has no status for it.
+/// 4. **The report is tried once**, and whether it got through
+///    changes nothing: see [`keyring::report`].
+async fn reported(credential: &keyring::Credential, model: &str, error: Option<&r#loop::Error>, spoke: bool) {
+    let (status, partial) = match error {
+        // Rule 1.
+        None => (keyring::Status::Success, None),
+        Some(error) => match status(error) {
+            // Rule 2.
+            Some(status) => (status, Some(spoke)),
+            // Rule 3.
+            None => return,
+        },
+    };
+    keyring::report(keyring::Report { kind: credential.kind, id: credential.id, model: model.to_owned(), status, partial }).await;
+}
+
+/// What a loop's failure is, as far as the key goes: the key refused,
+/// the account out of credits, or neither.
+///
+/// Read from the status OpenRouter gives, never from an error's
+/// wording: `401` is the key refused, and `402` is the account out of
+/// credits. A request refused outright carries it as its HTTP status;
+/// one that fails once the answer has begun carries it as the `code`
+/// of the error OpenRouter sends in the stream.
+fn status(error: &r#loop::Error) -> Option<keyring::Status> {
+    let code = match error {
+        r#loop::Error::Fetch(fetch::Error::BadStatus { code, .. }) => Some(code.as_u16()),
+        r#loop::Error::Fetch(fetch::Error::Provider(provider)) => provider.error.code,
+        _ => None,
+    };
+    match code {
+        Some(401) => Some(keyring::Status::AuthorizationFailure),
+        Some(402) => Some(keyring::Status::UsageLimited),
+        _ => None,
+    }
+}
+
+/// Whether a chunk is the model speaking.
+fn assistant_chunk(chunk: &AgenticLoopChunk) -> bool {
+    matches!(
+        chunk,
+        AgenticLoopChunk::AssistantReasoning(_)
+            | AgenticLoopChunk::AssistantTextContent(_)
+            | AgenticLoopChunk::AssistantImageContent(_)
+            | AgenticLoopChunk::AssistantAudioContent(_)
+            | AgenticLoopChunk::AssistantToolCall(_)
+            | AgenticLoopChunk::AssistantRefusal(_)
+    )
 }
 
 /// `POST /register`: the `arguments`, the agent, once, for the container's life.
 ///
 /// A value this image will not take is `400`; an agent already
 /// registered is `409`, whatever the second carries — the agent
-/// never changes; so is an `api_key` that is empty, named and never
-/// quoted. `200`, with the tools the agent depends on passed back,
-/// is the agent held.
+/// never changes. `200`, with the agent's keyring and the tools its
+/// arguments list passed back as what it depends on, and the grant
+/// to reach the keyring's API, is the agent held.
 async fn register(Json(request): Json<register::request::Request>) -> Result<(StatusCode, Json<Response>), Refusal> {
     let agent: Agent = match serde_json::from_value(request.arguments) {
         Ok(agent) => agent,
@@ -362,18 +460,26 @@ async fn register(Json(request): Json<register::request::Request>) -> Result<(St
             ));
         }
     };
-    if agent.api_key.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({
-                "kind": "agent",
-                "error": "the argument `api_key` is empty",
-            })),
-        ));
-    }
-    let dependencies = agent.dependencies.clone();
+    // The agent's keyring first, then every dependency its arguments
+    // list, in their order. One listed that is the keyring itself is
+    // declared once.
+    let keyring = match keyring::declare(&request.image) {
+        Ok(keyring) => keyring,
+        Err(error) => {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "kind": "keyring",
+                    "error": error.to_string(),
+                })),
+            ));
+        }
+    };
+    let mut dependencies = agent.dependencies.clone();
+    dependencies.retain(|listed| listed != &keyring);
+    dependencies.insert(0, keyring);
     match registration::register(agent) {
-        Ok(()) => Ok((StatusCode::OK, Json(Response { dependencies, permissions: Vec::new() }))),
+        Ok(()) => Ok((StatusCode::OK, Json(Response { dependencies, permissions: keyring::permissions() }))),
         Err(_) => Err((
             StatusCode::CONFLICT,
             Json(serde_json::json!({

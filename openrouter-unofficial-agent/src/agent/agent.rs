@@ -14,17 +14,19 @@ use super::{ContextCompression, Provider, Reasoning, Stop, Verbosity};
 ///
 /// # Credentials
 ///
-/// One: [`api_key`](Self::api_key), the OpenRouter API key, an
-/// argument like any other. It is held from registration for the
-/// container's life and goes out as the bearer token of every fetch.
+/// None is an argument. The OpenRouter API key is in the agent's
+/// keyring, a dependency tool every agent of this image declares and
+/// shares: see [`keyring`](crate::keyring). A run asks the keyring
+/// for it, and it goes out as the bearer token of every fetch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
 pub struct Agent {
     /// The model to route to, in OpenRouter's `vendor/name` form.
     pub model: String,
-    /// The OpenRouter API key: the bearer token of every completion
-    /// this agent asks for. Held from registration for the container's
-    /// life, and sent to OpenRouter and to nothing else. Not empty.
-    pub api_key: String,
+    /// Whether the agent may manage the credential in its keyring:
+    /// set the API key, and list the runs made on it. The agent has
+    /// the keyring either way. `false` leaves it no tool of the
+    /// keyring's to call. Required: neither is the default.
+    pub keyring_manager: bool,
     /// The system prompt's text, sent as the conversation's leading
     /// message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
