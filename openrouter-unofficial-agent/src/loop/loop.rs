@@ -32,8 +32,8 @@ use crate::request::Tool;
 /// Every chunk a turn produces is yielded the moment it arrives —
 /// nothing waits on anything — and is ALSO accumulated into the
 /// running history: the six assistant kinds, with their `_meta`
-/// stripped and tool-call fragments coalesced by id; usage and
-/// notifications are yielded and not kept. The history is the
+/// stripped and tool-call fragments coalesced by id; notifications
+/// are yielded and not kept. The history is the
 /// original continuation's items, then the turn-one prompt, then
 /// everything each turn said and every tool's answer.
 ///
@@ -333,16 +333,15 @@ async fn list(peer: &Peer<RoleClient>) -> Result<Vec<Tool>, Error> {
 /// The six assistant kinds accumulate, `_meta` stripped — the yielded
 /// chunk keeps its provenance, the recorded one does not — and the
 /// streamed kinds coalesce through the SDK's own [`response::push`]:
-/// the history keeps what was said, not how it was cut. Usage and
-/// notifications say nothing the conversation replays, and are not
+/// the history keeps what was said, not how it was cut.
+/// Notifications say nothing the conversation replays, and are not
 /// kept; user parts are not either — a taken batch enters the
 /// history as one `Prompt` item at the seam that took it, not
 /// as chunks.
 fn accumulate(turn: &mut Vec<AgenticLoopChunk>, chunk: &AgenticLoopChunk) {
     if matches!(
         chunk,
-        AgenticLoopChunk::Usage(_)
-            | AgenticLoopChunk::Notification(_)
+        AgenticLoopChunk::Notification(_)
             | AgenticLoopChunk::UserTextContent(_)
             | AgenticLoopChunk::UserImageContent(_)
             | AgenticLoopChunk::UserAudioContent(_)
@@ -404,9 +403,6 @@ fn strip(chunk: &mut AgenticLoopChunk) {
             chunk.meta = None;
         }
         AgenticLoopChunk::StructuredDecisionsResponse(chunk) => {
-            chunk.meta = None;
-        }
-        AgenticLoopChunk::Usage(chunk) => {
             chunk.meta = None;
         }
         AgenticLoopChunk::Notification(chunk) => {

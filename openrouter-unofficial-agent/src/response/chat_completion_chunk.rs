@@ -9,6 +9,8 @@ use serde::Deserialize;
 /// A streaming chat completion chunk from OpenRouter.
 ///
 /// Contains partial response data that arrives incrementally during streaming.
+/// A `usage` member, where OpenRouter sends one, is not declared, and is
+/// not read.
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct ChatCompletionChunk {
     /// Unique identifier for this completion from OpenRouter.
@@ -25,8 +27,6 @@ pub struct ChatCompletionChunk {
     pub service_tier: Option<String>,
     /// System fingerprint for reproducibility.
     pub system_fingerprint: Option<String>,
-    /// Token usage statistics (typically in the final chunk).
-    pub usage: Option<super::Usage>,
     /// The upstream provider that served this request.
     pub provider: Option<String>,
 }
@@ -34,7 +34,7 @@ pub struct ChatCompletionChunk {
 impl ChatCompletionChunk {
     /// Append this upstream chunk's contribution to the loop's chunk
     /// stream, in the fixed order: reasoning, content, images,
-    /// refusal, tool calls — then usage.
+    /// refusal, tool calls.
     ///
     /// Every chunk appended here is stamped with an `openrouter`
     /// entry in its `_meta` — `{"id": <the completion's id>}` — the
@@ -64,9 +64,6 @@ impl ChatCompletionChunk {
         let start = chunks.len();
         if let Some(choice) = self.choices.into_iter().next() {
             choice.into_chunks(tool_calls, chunks);
-        }
-        if let Some(usage) = self.usage {
-            usage.into_chunks(chunks);
         }
         for chunk in &mut chunks[start..] {
             stamp(chunk, &openrouter);
@@ -106,9 +103,6 @@ fn stamp(
         }
         AgenticLoopChunk::ToolResponse(chunk) => {
             &mut chunk.inner.meta.get_or_insert_with(Default::default).0
-        }
-        AgenticLoopChunk::Usage(chunk) => {
-            &mut chunk.meta.get_or_insert_with(Default::default).0
         }
         AgenticLoopChunk::Notification(chunk) => {
             &mut chunk.meta.get_or_insert_with(Default::default).0

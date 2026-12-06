@@ -46,7 +46,7 @@ pub enum Message {
 ///
 /// Consecutive assistant chunks always merge into one assistant
 /// message; a tool response, or the next prompt, is what ends a run
-/// of them. Bookkeeping chunks — usage, notifications, and the
+/// of them. Bookkeeping chunks — notifications, and the
 /// `user` chunks whose storage form is the `Prompt` item — say
 /// nothing extra here and are ignored.
 ///
@@ -121,8 +121,7 @@ pub fn messages(
                     messages
                         .push(Message::Tool(super::ToolMessage::new(chunk)));
                 }
-                AgenticLoopChunk::Usage(_)
-                | AgenticLoopChunk::Notification(_)
+                AgenticLoopChunk::Notification(_)
                 | AgenticLoopChunk::UserTextContent(_)
                 | AgenticLoopChunk::UserImageContent(_)
                 | AgenticLoopChunk::UserAudioContent(_)

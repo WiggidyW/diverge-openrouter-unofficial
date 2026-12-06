@@ -80,10 +80,6 @@ pub struct ChatCompletionCreateParams {
 
     /// Always true for streaming requests.
     pub stream: bool,
-    /// Stream options for usage inclusion.
-    pub stream_options: super::StreamOptions,
-    /// Usage reporting options.
-    pub usage: super::Usage,
 }
 
 impl ChatCompletionCreateParams {
@@ -134,10 +130,6 @@ impl ChatCompletionCreateParams {
             top_logprobs,
             tools,
             stream: true,
-            stream_options: super::StreamOptions {
-                include_usage: Some(true),
-            },
-            usage: super::Usage { include: true },
         }
     }
 }
