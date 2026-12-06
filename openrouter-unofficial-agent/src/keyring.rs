@@ -38,8 +38,8 @@ const REPOSITORY: &str = "ronald/openrouter-unofficial-keyring";
 /// it. It is the agent's own to state, and no argument: an agent's
 /// image and its keyring's are released as a pair, the keyring first,
 /// and this is set to what that release published before the agent
-/// is released. Version 1.0.0.
-const KEYRING_DIGEST: &str = "sha256:52b7f67c48ebab0fc2915caa22a188caff669cafd28d1ab7c7e63124097e74c6";
+/// is released. Version 1.0.1.
+const KEYRING_DIGEST: &str = "sha256:bfd74afb859a81a24c96ded6640124b2f11fdc2a09ea40f7d1a75fdd5c6df4c4";
 
 /// The dependency the agent declares: the keyring's image, with
 /// nothing beyond what the image needs, no mount, and as its one
