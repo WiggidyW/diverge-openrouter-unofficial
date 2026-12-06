@@ -15,8 +15,8 @@
 //! through the proxy's MCP
 //! server; its key is its keyring's, asked for at the start of every
 //! run; the history it
-//! resumes from, and leaves behind, is one row in the caller's
-//! database, reached through the proxy's loopback pgwire.
+//! resumes from, and leaves behind, is one row in the compartment of
+//! the scope `instance`, reached through the proxy's loopback pgwire.
 //!
 //! # Nothing of the proxy's before a request
 //!
@@ -278,7 +278,7 @@ async fn run(
 
     let pool = match sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
-        .connect(&client.postgres_url(diverge_sdk::container_proxy::inside::Database::Instance))
+        .connect(&client.postgres_url(diverge_sdk::container_proxy::inside::Scope::Instance))
         .await
     {
         Ok(pool) => pool,

@@ -1,9 +1,10 @@
 //! `openrouter-unofficial-keyring`, as a tool container: the credentials
 //! the OpenRouter agents sign in with, and the tools that keep them.
 //!
-//! The keyring holds one OpenRouter API key, in its template's
-//! database. It serves two tools, [`tools`]: one sets the key, and one
-//! lists the runs made on it. No tool returns a credential.
+//! The keyring holds one OpenRouter API key, in the compartment of
+//! its scope `template`. It serves two tools, [`tools`]: one sets the
+//! key, and one lists the runs made on it. No tool returns a
+//! credential.
 //!
 //! It takes one argument: the image digest of the OpenRouter agent. Every
 //! request it receives carries the caller the daemon attested, and an

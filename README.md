@@ -35,8 +35,8 @@ keyring: see "The keyring".
 ## How it works
 
 - **One agent, one conversation.** The conversation is kept in the
-  agent's `instance` database. A run resumes it, and it is saved at
-  every point it is whole.
+  agent's compartment of the scope `instance`. A run resumes it, and
+  it is saved at every point it is whole.
 - **A simple loop.** Each turn sends the conversation to OpenRouter and
   streams what comes back. Where the model calls tools, the agent calls
   them through Diverge and goes again with their answers.
@@ -51,8 +51,8 @@ keyring: see "The keyring".
 - **`openrouter-unofficial-agent`** is the agent: the chat-completions
   loop. It declares the keyring as its dependency by itself.
 - **`openrouter-unofficial-keyring`** is the agent's keyring: a
-  dependency tool that holds one OpenRouter API key, in its template's
-  database.
+  dependency tool that holds one OpenRouter API key, in its
+  compartment of the scope `template`.
 
 ### The keyring
 

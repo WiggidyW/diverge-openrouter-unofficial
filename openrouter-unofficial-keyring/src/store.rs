@@ -1,11 +1,12 @@
-//! The credential, in the tool's database.
+//! The credential, in the tool's compartment.
 //!
-//! Two tables: the API key, and the runs made on it. The database is
-//! the tool's `template` one: the tool is one container for every
-//! agent that declares its template, and runs for no one agent, so it
-//! has no `instance` database, and its template's is its alone.
+//! Two tables: the API key, and the runs made on it. The compartment
+//! is the tool's of the scope `template`: the tool is one container
+//! for every agent that declares its template, and runs for no one
+//! agent, so it has no compartment of the scope `instance`, and its
+//! template's is its alone.
 
-use diverge_sdk::container_proxy::inside::{Client, Database};
+use diverge_sdk::container_proxy::inside::{Client, Scope};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::OnceCell;
@@ -99,7 +100,7 @@ impl Store {
     async fn pool(&self, client: &Client) -> Result<&PgPool, Failure> {
         self.pool
             .get_or_try_init(|| async {
-                let pool = PgPoolOptions::new().max_connections(4).connect(&client.postgres_url(Database::Template)).await?;
+                let pool = PgPoolOptions::new().max_connections(4).connect(&client.postgres_url(Scope::Template)).await?;
                 for statement in STATEMENTS {
                     sqlx::query(statement).execute(&pool).await?;
                 }

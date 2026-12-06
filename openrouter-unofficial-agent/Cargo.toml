@@ -56,6 +56,7 @@ thiserror = "2.0.21"
 reqwest = { version = "0.12.28", default-features = false, features = ["charset", "http2", "rustls-tls", "json"] }
 # The id of the keyring's dependency template, as the daemon names it.
 sha2 = "0.11.1"
-# The continuation's store: the caller's database, through the proxy's
-# loopback pgwire. `json` for the one jsonb column it keeps.
+# The continuation's store: the compartment of the scope `instance`,
+# through the proxy's loopback pgwire. `json` for the one jsonb column
+# it keeps.
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "json"] }

@@ -12,7 +12,7 @@ use sqlx::PgPool;
 /// reading it back and rebuilding the conversation from what was
 /// already said.
 ///
-/// # It lives in the caller's database
+/// # It lives in the compartment of the scope `instance`
 ///
 /// One row of one table, reached through the proxy's loopback pgwire:
 /// [`load`](Self::load) reads it when the loop starts — no row is a
