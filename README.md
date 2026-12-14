@@ -8,97 +8,24 @@ tools Diverge serves the agent.
 This project is not made, endorsed or supported by OpenRouter. You need
 your own OpenRouter account and API key, and its terms apply to you.
 
-It began as a copy of the `openrouter` agent in the Diverge repository.
+Two images, each with a page of its own that says how to set it up and
+use it:
 
-## Making one
-
-The agent's template arguments:
-
-```json
-{
-  "model": "vendor/name",
-  "keyring_manager": false
-}
-```
-
-| argument | what it is |
+| image | what it is |
 |---|---|
-| `model` | The model to route to, in OpenRouter's `vendor/name` form. Required. |
-| `keyring_manager` | Whether the agent itself may change the credential in its keyring. Required. |
-| `system_prompt` | The text sent as the conversation's leading message. Optional. |
-| `dependencies` | More tool containers the agent depends on, beside its keyring. Optional. |
-| the rest | Sampling and routing parameters OpenRouter takes, passed through as given. All optional. |
+| [`openrouter-unofficial-agent`](openrouter-unofficial-agent/.diverge/DIVERGE.md) | The agent. You give it a model, and any of OpenRouter's sampling, reasoning and routing parameters. It takes chat, with text, images, audio and files. |
+| [`openrouter-unofficial-keyring`](openrouter-unofficial-keyring/.diverge/DIVERGE.md) | The agent's keyring: the tool that holds the OpenRouter API key. Every agent of the image shares one. |
 
-No credential is an argument. The OpenRouter API key is in the agent's
-keyring: see "The keyring".
+What to know first:
 
-## How it works
-
-- **One agent, one conversation.** The conversation is kept in the
-  agent's compartment of the scope `instance`. A run resumes it, and
-  it is saved at every point it is whole.
-- **A simple loop.** Each turn sends the conversation to OpenRouter and
-  streams what comes back. Where the model calls tools, the agent calls
-  them through Diverge and goes again with their answers.
-- **A message during a run joins the run.** It is attached beside the
-  next tool response where the model has called a tool, and is the next
-  turn where it has not.
-- **Chat only.** It takes text, images, audio and files, and no
-  structured decisions.
-
-## The two images
-
-- **`openrouter-unofficial-agent`** is the agent: the chat-completions
-  loop. It declares the keyring as its dependency by itself.
-- **`openrouter-unofficial-keyring`** is the agent's keyring: a
-  dependency tool that holds one OpenRouter API key, in its
-  compartment of the scope `template`.
-
-### The keyring
-
-- **One for every agent of the agent's image.** The keyring is of
-  scope `template`, and the agent declares it with one argument, the
-  digest of the agent's own image. Every agent of that image declares
-  the same keyring, whatever its own template.
-- **Two tools:** `set_openrouter_api_key`, and
-  `list_openrouter_api_key_runs`, newest first, by `limit` and an
-  optional `before_index`. Neither returns the key.
-- **A run has an index, a time, and a status:** `success`,
-  `authorization_failure` or `usage_limited`, a failure also saying
-  whether it was `partial` or up front. A key's runs go with it for
-  good: setting the API key deletes the runs of the key it replaces.
-- **Who is served the tools.** Every request carries the caller the
-  daemon attested. An agent whose image is the OpenRouter agent's is
-  served them only where its template's `keyring_manager` is `true`,
-  which the keyring reads from the daemon. Every other caller is
-  served them.
-- **Its API is how the agent signs in.** Two requests beneath `/api`,
-  which the agent makes through the daemon, and which only an agent
-  of the keyring's image is answered. `keyring_manager` plays no part
-  in them.
-
-  | request | body | answer |
-  |---|---|---|
-  | `POST /api/credentials` | `{"model"}` | `{"credentials": [{"kind", "id", "credential"}]}`: the key, or none |
-  | `POST /api/reports` | `{"kind", "id", "model", "status", "partial"}` | `204`; `404` where the key is gone |
-
-- **What each side declares.** The keyring's image document states
-  `"api": true`. The agent asks the daemon for `api` over the
-  dependency tools attached to it. The keyring asks for `get` and
-  `arguments` over the templates of the agents attached to it, to read
-  `keyring_manager`.
-
-### How a run signs in, and reports
-
-- **A run asks the keyring for the key at its start.** With none set,
-  the run is refused, saying so.
-- **When the run is over, it tells the keyring what became of it,**
-  once, as the last thing it does: `success`, or, where OpenRouter
-  refused the key (`401`) or the account was out of credits (`402`),
-  that. A failure for any other reason is not the key's, and is not
-  told. Whether the report got through changes nothing.
+- **The API key is no argument.** You set it in the keyring once, and
+  every agent of the image signs in from it.
+- **Every run is charged to your OpenRouter account.**
 
 ## Images
+
+What follows is for building and releasing the images. Using them
+takes nothing below this line but the table of digests.
 
 | image | where | version | digest |
 |---|---|---|---|
@@ -137,14 +64,14 @@ Each image has a workflow, run by hand: on GitHub, **Actions**, then
   by digest: release the keyring, read its digest from the run's
   summary, set `KEYRING_DIGEST` in
   `openrouter-unofficial-agent/src/keyring.rs`, commit, and release
-  the agent. Until that is set, the agent declares an image no
-  registry holds.
+  the agent. Then put the same digest in the
+  keyring template the agent's own `DIVERGE.md` shows.
 - **It signs in with no secret:** each registry repository lists this
   GitHub repository as a publisher.
 - **The version of Diverge it is built for** is the version of the
   `diverge-sdk` dependency in the root's `[workspace.dependencies]`.
   The registry is told it of the image just published. The dependency
-  must name one version, as `"1.0.2"` or `{ version = "1.0.2" }` do.
+  must name one version, as `"1.0.4"` or `{ version = "1.0.4" }` do.
 
 ## License
 
