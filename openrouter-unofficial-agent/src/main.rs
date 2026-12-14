@@ -471,9 +471,8 @@ async fn register(Json(request): Json<register::request::Request>) -> Result<(St
             ));
         }
     };
-    // The agent's keyring first, then every dependency its arguments
-    // list, in their order. One listed that is the keyring itself is
-    // declared once.
+    // The agent's keyring, and nothing else: every other tool it has
+    // is one its record lists.
     let keyring = match keyring::declare(&request.image) {
         Ok(keyring) => keyring,
         Err(error) => {
@@ -486,11 +485,8 @@ async fn register(Json(request): Json<register::request::Request>) -> Result<(St
             ));
         }
     };
-    let mut dependencies = agent.dependencies.clone();
-    dependencies.retain(|listed| listed != &keyring);
-    dependencies.insert(0, keyring);
     match registration::register(agent) {
-        Ok(()) => Ok((StatusCode::OK, Json(Response { dependencies, permissions: keyring::permissions() }))),
+        Ok(()) => Ok((StatusCode::OK, Json(Response { dependencies: vec![keyring], permissions: keyring::permissions() }))),
         Err(_) => Err((
             StatusCode::CONFLICT,
             Json(serde_json::json!({

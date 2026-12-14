@@ -1,31 +1,29 @@
 //! The OpenRouter agent.
 
-use diverge_sdk::shared::containers::dependencies::Template;
 use indexmap::IndexMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{ContextCompression, Provider, Reasoning, Stop, Verbosity};
 
-/// An agent running against OpenRouter.
-///
-/// The widest parameter set of any upstream, because OpenRouter fronts
-/// many providers and exposes what each of them accepts.
-///
-/// # Credentials
-///
-/// None is an argument. The OpenRouter API key is in the agent's
-/// keyring, a dependency tool every agent of this image declares and
-/// shares: see [`keyring`](crate::keyring). A run asks the keyring
-/// for it, and it goes out as the bearer token of every fetch.
+/// What the agent runs: the model, and what OpenRouter is told about
+/// sampling, reasoning and routing. No credential is an argument.
+//
+// The widest parameter set of any upstream, because OpenRouter fronts
+// many providers and exposes what each of them accepts.
+//
+// The OpenRouter API key is in the agent's keyring, a tool every agent
+// of this image declares and shares: see [`keyring`](crate::keyring).
+// A run asks the keyring for it, and it goes out as the bearer token
+// of every fetch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
 pub struct Agent {
     /// The model to route to, in OpenRouter's `vendor/name` form.
     pub model: String,
-    /// Whether the agent may manage the credential in its keyring:
-    /// set the API key, and list the runs made on it. The agent has
-    /// the keyring either way. `false` leaves it no tool of the
-    /// keyring's to call. Required: neither is the default.
+    /// Whether the agent itself may change the credential it signs in
+    /// with: set the API key, and list the runs made on it. With
+    /// `false` it signs in from its keyring and cannot change what is
+    /// in it.
     pub keyring_manager: bool,
     /// The system prompt's text, sent as the conversation's leading
     /// message.
@@ -39,10 +37,10 @@ pub struct Agent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frequency_penalty: Option<f64>,
     /// Per-token additive bias on the logits, keyed by token id.
-    ///
-    /// An `IndexMap` rather than a `HashMap`: insertion order is
-    /// preserved, so the same bias set serializes identically every
-    /// time instead of shuffling between runs.
+    //
+    // An `IndexMap` rather than a `HashMap`: insertion order is
+    // preserved, so the same bias set serializes identically every
+    // time instead of shuffling between runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logit_bias: Option<IndexMap<String, i64>>,
     /// Cap on generated tokens, counting reasoning tokens.
@@ -89,13 +87,4 @@ pub struct Agent {
     /// What to do when the request exceeds the context window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_compression: Option<ContextCompression>,
-    /// The tool containers this agent depends on, each a dependency
-    /// tool template the caller deploys and serves to it as an MCP
-    /// server, exactly as the SDK's [`Template`] states one: that
-    /// type's JSON Schema is what `--schema` prints for this member,
-    /// in `/.diverge/DIVERGE.md`, and this list, unchanged, is what the
-    /// registration answers — one schema, from the one type, at both.
-    /// Absent is none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dependencies: Vec<Template>,
 }
