@@ -200,8 +200,8 @@ async fn run(
     // and the agent never asks for a run of its own, so none is taken
     // either. Refused before anything is claimed, so nothing is to
     // undo.
-    let request = match request {
-        run::request::Request::Chat { messages } => enqueue::request::Request { messages },
+    let messages = match request {
+        run::request::Request::Chat { messages } => messages,
         run::request::Request::StructuredDecisions(_) => {
             return Err((
                 StatusCode::BAD_REQUEST,
@@ -243,7 +243,7 @@ async fn run(
     };
     let generation = QUEUE.open().await;
 
-    if request.messages.is_empty() || request.messages.iter().any(|message| message.content.is_empty()) {
+    if messages.is_empty() || messages.iter().any(|message| message.content.is_empty()) {
         return Err(refuse(
             generation,
             StatusCode::BAD_REQUEST,
@@ -323,7 +323,7 @@ async fn run(
         &api_key,
         agent,
         continuation,
-        request.messages,
+        messages,
         generation,
     )
     .await
@@ -511,7 +511,19 @@ async fn register(Json(request): Json<register::request::Request>) -> Result<(St
 /// `{"kind":"closed"}`, nothing accepted: the proxy keeps the batch
 /// and starts the next run on it.
 async fn enqueue(Json(request): Json<enqueue::request::Request>) -> Result<StatusCode, Refusal> {
-    if request.messages.is_empty() || request.messages.iter().any(|message| message.content.is_empty()) {
+    let messages = match request {
+        enqueue::request::Request::Chat { messages } => messages,
+        enqueue::request::Request::StructuredDecisions(_) => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "kind": "content",
+                    "error": "this agent takes no structured decisions",
+                })),
+            ));
+        }
+    };
+    if messages.is_empty() || messages.iter().any(|message| message.content.is_empty()) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({
@@ -520,7 +532,7 @@ async fn enqueue(Json(request): Json<enqueue::request::Request>) -> Result<Statu
             })),
         ));
     }
-    match QUEUE.enqueue(request.messages).await {
+    match QUEUE.enqueue(messages).await {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(Closed) => Err((
             StatusCode::CONFLICT,
