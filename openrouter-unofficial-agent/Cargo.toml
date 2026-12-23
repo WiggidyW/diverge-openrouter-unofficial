@@ -54,7 +54,7 @@ thiserror = "2.0.21"
 # 0.12: the latest line reqwest-eventsource accepts. rustls, no
 # default TLS.
 reqwest = { version = "0.12.28", default-features = false, features = ["charset", "http2", "rustls-tls", "json"] }
-# The id of the keyring's dependency template, as the daemon names it.
+# The id of the keyring's dependency template, as the civilization names it.
 sha2 = "0.11.1"
 # The continuation's store: the compartment of the scope `instance`,
 # through the proxy's loopback pgwire. `json` for the one jsonb column
