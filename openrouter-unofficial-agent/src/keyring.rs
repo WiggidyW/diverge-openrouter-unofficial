@@ -39,7 +39,7 @@ const REPOSITORY: &str = "ronald/openrouter-unofficial-keyring";
 /// image and its keyring's are released as a pair, the keyring first,
 /// and this is set to what that release published before the agent
 /// is released. Version 1.0.2.
-const KEYRING_DIGEST: &str = "sha256:8feafbb8014b28b92c5b0f870e80bf3631ee4313a6e4eb701f9b569f23752fa3";
+const KEYRING_DIGEST: &str = "sha256:6f471de45bc98ecad840245d68a7b64dd79f467cd58d6d24744d7b769d5bf251";
 
 /// The tool template the agent declares: the keyring's image, with
 /// nothing beyond what the image needs, no mount, and as its one
