@@ -499,7 +499,7 @@ key, so make the keyring and set the key before the first message:
 
 ```bash
 diverge run tools templates create '{
-  "image": {"digest": "sha256:8feafbb8014b28b92c5b0f870e80bf3631ee4313a6e4eb701f9b569f23752fa3",
+  "image": {"digest": "sha256:d5e4b920c539cd9bc83a01be47cdb997ef0465bfd42e5df9227eef23d35a8fbd",
             "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-keyring"}]},
   "extra_memory": 0,
   "extra_disk": 0,
