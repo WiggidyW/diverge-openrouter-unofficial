@@ -504,7 +504,7 @@ it to that agent:
 
 ```bash
 diverge run tools templates create '{
-  "image": {"digest": "sha256:d5e4b920c539cd9bc83a01be47cdb997ef0465bfd42e5df9227eef23d35a8fbd",
+  "image": {"digest": "sha256:07c6886e619e62ae91ce773c722a98dfbe8bf87466438516434999093cdbc51a",
             "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-keyring"}]},
   "extra_memory": 0,
   "extra_disk": 0,
