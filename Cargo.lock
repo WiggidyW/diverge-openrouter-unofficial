@@ -573,9 +573,9 @@ dependencies = [
 
 [[package]]
 name = "diverge-sdk"
-version = "1.1.0"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a4bd2e275a27de2908eeacd401526a2f61e6b18394f708081e0b1f01d9e9d73"
+checksum = "3dfc1235a4d6719af4bb6cca54a53e8a9a3b0d84e521bc3a51ddfd2cb204b2de"
 dependencies = [
  "aes-gcm",
  "axum",
@@ -1617,7 +1617,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openrouter-unofficial-agent"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-stream",
  "axum",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "openrouter-unofficial-keyring"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "axum",
  "diverge-sdk",
