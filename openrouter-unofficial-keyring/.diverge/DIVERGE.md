@@ -36,8 +36,9 @@ This image is not made, endorsed or supported by OpenRouter.
 
 ## Setting it up
 
-Make the keyring for your OpenRouter agent image, and give it to one
-agent of that image:
+Make the keyring for your OpenRouter agent image, and give it to the
+agent you will keep it through: one that may use its tools (see "Who can
+use its tools"), such as a Citizen.
 
 ```bash
 diverge run tools templates create '{
@@ -48,7 +49,7 @@ diverge run tools templates create '{
   "arguments": {"openrouter_agent_digest": "sha256:<the OpenRouter agent image's digest>"}
 }'
 # {"created":"<keyring template id>"}
-diverge run agents edit '{"agent":{"name":"<an OpenRouter agent>"},"patch":[{"op":"add","path":"/tools/<keyring template id>","value":{}}]}'
+diverge run agents edit '{"agent":{"name":"<that agent>"},"patch":[{"op":"add","path":"/tools/<keyring template id>","value":{}}]}'
 ```
 
 - **`openrouter_agent_digest`** is the digest of the OpenRouter agent
@@ -61,15 +62,18 @@ diverge run agents edit '{"agent":{"name":"<an OpenRouter agent>"},"patch":[{"op
 
 ## Using it
 
-Call its tools yourself:
+Its tools are used by the agent you gave it to, which sees each as
+`openrouter-unofficial-keyring_<tool>`. To put in the API key, send that
+agent the credential in a message and ask it to call
+`openrouter-unofficial-keyring_set_openrouter_api_key` with it:
 
 ```bash
-K='{"tool":{"template":"<keyring template id>","owner":"template"}}'
-diverge run tools connect call-tool --name set_openrouter_api_key --arguments '{"openrouter_api_key":"<key>"}' "$K"
-diverge run tools connect call-tool --name list_openrouter_api_key_runs --arguments '{"limit":20}' "$K"
+diverge run agents message '{"agent":{"name":"<that agent>"},"type":"chat","watch":true,
+  "content":[{"type":"text","text":"Call openrouter-unofficial-keyring_set_openrouter_api_key with openrouter_api_key set to <the credential>."}]}'
 ```
 
-A key typed on a command line stays in your shell's history.
+The credential is then in that agent's messages and its log, and in your
+shell's history.
 
 | tool | what it does |
 |---|---|
@@ -97,7 +101,6 @@ before it failed.
 
 ## Who can use its tools
 
-- **You**, as above.
 - **An OpenRouter agent**, only where its template says
   `"keyring_manager": true`. It sees them as
   `openrouter-unofficial-keyring_set_openrouter_api_key` and
