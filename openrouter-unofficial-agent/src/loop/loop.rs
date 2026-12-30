@@ -142,21 +142,14 @@ pub async fn r#loop(
         // The messages the run started on are ONE user turn, joined in
         // order — the same as a batch taken at a seam.
         let content = joined(&messages);
-        let mut stream = match fetch::fetch(
+        let mut stream = fetch::fetch(
+            fetch::ADDRESS,
             &api_key,
             agent.clone(),
             Some(Continuation(items.clone())),
             content.clone(),
             Some(tools),
-        )
-        .await
-        {
-            Ok(stream) => stream,
-            Err(error) => {
-                yield Err(Error::Fetch(error));
-                return;
-            }
-        };
+        );
         items.push(ContinuationItem::Prompt(content));
 
         loop {
@@ -289,21 +282,14 @@ pub async fn r#loop(
                     return;
                 }
             };
-            stream = match fetch::fetch(
+            stream = fetch::fetch(
+                fetch::ADDRESS,
                 &api_key,
                 agent.clone(),
                 Some(Continuation(items.clone())),
                 Vec::new(),
                 Some(tools),
-            )
-            .await
-            {
-                Ok(stream) => stream,
-                Err(error) => {
-                    yield Err(Error::Fetch(error));
-                    return;
-                }
-            };
+            );
         }
     }))
 }

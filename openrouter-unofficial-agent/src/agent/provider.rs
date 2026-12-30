@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// price, throughput and quantization — so "which model" does not
 /// fully determine what answers.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
 pub struct Provider {
     /// Whether to fall back to a provider outside the preferences when
     /// none of them can serve the request.

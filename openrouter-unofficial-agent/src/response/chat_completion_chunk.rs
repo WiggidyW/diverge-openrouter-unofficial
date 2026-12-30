@@ -29,9 +29,31 @@ pub struct ChatCompletionChunk {
     pub system_fingerprint: Option<String>,
     /// The upstream provider that served this request.
     pub provider: Option<String>,
+    /// The error that ended the answer, where one did: OpenRouter
+    /// sends it inside an ordinary chunk.
+    pub error: Option<crate::fetch::ProviderErrorInner>,
 }
 
 impl ChatCompletionChunk {
+    /// Take the error that ended the answer, where this chunk says one
+    /// did: its `error`, or a finish reason of `error` with none
+    /// stated. An empty text beside an error is no text, and goes with
+    /// it.
+    pub fn take_error(&mut self) -> Option<crate::fetch::ProviderErrorInner> {
+        let ended = self.choices.first().is_some_and(|choice| choice.finish_reason == Some(super::FinishReason::Error));
+        if self.error.is_none() && !ended {
+            return None;
+        }
+        if let Some(choice) = self.choices.first_mut() {
+            choice.delta.content = choice.delta.content.take().filter(|content| !content.is_empty());
+        }
+        Some(self.error.take().unwrap_or_else(|| crate::fetch::ProviderErrorInner {
+            code: None,
+            message: Some("the answer ended in an error, and OpenRouter does not say which".into()),
+            metadata: None,
+        }))
+    }
+
     /// Append this upstream chunk's contribution to the loop's chunk
     /// stream, in the fixed order: reasoning, content, images,
     /// refusal, tool calls.

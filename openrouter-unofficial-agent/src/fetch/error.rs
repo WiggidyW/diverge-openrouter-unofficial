@@ -1,5 +1,7 @@
 //! What can go wrong between this container and OpenRouter.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 /// A fetch that failed, or a stream that did.
@@ -25,6 +27,9 @@ pub enum Error {
         code: reqwest::StatusCode,
         /// The response body, parsed as JSON if possible.
         body: serde_json::Value,
+        /// How long OpenRouter says to wait before asking again, where
+        /// it limits the account and says: see [`told`](super::told).
+        wait: Option<Duration>,
     },
 
     /// Error occurred while fetching or processing the SSE stream.
@@ -50,15 +55,30 @@ pub struct ProviderError {
 #[derive(Debug, Clone, Serialize, Deserialize, thiserror::Error)]
 #[error("{}", &serde_json::to_string(self).unwrap_or_default())]
 pub struct ProviderErrorInner {
-    /// The HTTP status code from the provider, if available.
+    /// The provider's code, if available.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<u16>,
+    pub code: Option<Code>,
     /// The error message from the provider.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<serde_json::Value>,
     /// Additional metadata about the error.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<serde_json::Value>,
+}
+
+/// An error's code: an HTTP status code, or a word.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Code {
+    /// The HTTP status code.
+    Status(i64),
+    /// A word of the provider's.
+    Word(String),
+}
+
+/// A wait in whole seconds, rounded up, as a notification says it.
+pub fn seconds(wait: Duration) -> u64 {
+    wait.as_secs() + u64::from(wait.subsec_nanos() > 0)
 }
 
 impl Error {
@@ -71,6 +91,7 @@ impl Error {
                     "kind": "provider_error",
                     "error": {
                         "kind": "provider",
+                        "code": error.error.code,
                         "message": error.error.message,
                         "metadata": error.error.metadata,
                     },
@@ -79,9 +100,17 @@ impl Error {
                     "kind": "deserialization",
                     "error": error.to_string(),
                 }),
-                Error::BadStatus { body, .. } => serde_json::json!({
+                Error::BadStatus { code, body, wait: None } => serde_json::json!({
                     "kind": "bad_status",
+                    "status": code.as_u16(),
                     "error": body,
+                }),
+                // Longer than the agent's `max_wait_seconds` left.
+                Error::BadStatus { code, body, wait: Some(wait) } => serde_json::json!({
+                    "kind": "bad_status",
+                    "status": code.as_u16(),
+                    "error": body,
+                    "seconds": seconds(*wait),
                 }),
                 Error::Stream(error) => serde_json::json!({
                     "kind": "stream_error",

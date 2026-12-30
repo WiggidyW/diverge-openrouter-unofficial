@@ -20,6 +20,12 @@
         "maxLength": 64,
         "pattern": "^[0-9a-f]{64}$"
       },
+      "max_wait_seconds": {
+        "description": "The most seconds one call to the model may spend waiting, in\nall, where OpenRouter limits the account and says how long to\nwait. A wait that would go past it fails the run at once; `0`\nnever waits.",
+        "type": "integer",
+        "format": "uint64",
+        "minimum": 0
+      },
       "system_prompt": {
         "description": "The system prompt's text, sent as the conversation's leading\nmessage.",
         "type": [
@@ -186,9 +192,11 @@
         ]
       }
     },
+    "additionalProperties": false,
     "required": [
       "model",
-      "keyring"
+      "keyring",
+      "max_wait_seconds"
     ],
     "$defs": {
       "Stop": {
@@ -265,7 +273,8 @@
               "$ref": "#/$defs/ProviderQuantization"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ProviderQuantization": {
         "description": "A weight quantization level.",
@@ -359,7 +368,8 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ReasoningEffort": {
         "description": "How hard the model should reason.",
@@ -504,7 +514,7 @@ Make an agent template, and an agent from it:
             "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-agent"}]},
   "extra_memory": 0,
   "extra_disk": 0,
-  "arguments": {"model": "<vendor/name>", "keyring": "<the keyring's template id>"},
+  "arguments": {"model": "<vendor/name>", "keyring": "<the keyring's template id>", "max_wait_seconds": 600},
   "authorizer": {"template": "<an authorizer tool's template id>"},
   "tools": []
 }
@@ -514,6 +524,7 @@ Make an agent template, and an agent from it:
 |---|---|
 | `model` | The model to route to, as OpenRouter names it: `vendor/name`. Required. |
 | `keyring` | The keyring it signs in from, by its tool template's id. Required. |
+| `max_wait_seconds` | The most seconds one call to the model may spend waiting, in all, where OpenRouter limits the account and says how long to wait. A longer wait fails the run at once. `0` never waits. Required. |
 | `system_prompt` | Text sent as the conversation's first message. |
 | `reasoning` | How the model reasons, where it does. |
 | `verbosity` | How detailed its answers are. |
@@ -521,8 +532,8 @@ Make an agent template, and an agent from it:
 | `context_compression` | What OpenRouter does when the conversation outgrows the model's context. |
 | `temperature`, `top_p`, `top_k`, `top_a`, `min_p`, `frequency_penalty`, `presence_penalty`, `repetition_penalty`, `logit_bias`, `stop`, `max_tokens`, `max_completion_tokens`, `top_logprobs` | OpenRouter's own sampling parameters, each passed on as you give it. |
 
-Everything but the first two is optional. The schema beside this page
-has each one's values.
+The other arguments are optional, and any other is refused. The schema
+beside this page has each one's values.
 
 - **`authorizer`** must let the agent use its keyring: see
   [What it is allowed to do](#what-it-is-allowed-to-do).
@@ -538,6 +549,11 @@ Send it a chat message.
   decisions.
 - **A message sent while the agent is working joins what it is
   doing.**
+
+- **Where OpenRouter limits the account and says how long to wait**, the
+  agent waits and asks again, up to `max_wait_seconds`. A notification
+  of the `kind` `waiting` carries what OpenRouter said, and the
+  `seconds` it waits. A limit that does not say how long fails the run.
 
 ## What it is allowed to do
 
@@ -575,7 +591,9 @@ and set the key in it.
 | The run fails with "the civilization has no keyring made from the template" | No agent has ever had the keyring `keyring` names | Attach the keyring to an agent, and set the key in it |
 | The run fails with "an agent of another image than the one this keyring is for" | The keyring's `openrouter_agent_digest` is another image's | Make a keyring with this image's digest |
 | The run fails with "the keyring holds no OpenRouter API key: set one in it" | No key was set in the keyring the agent names | Set the key in it |
-| The run fails with what OpenRouter said | The key was refused, or the account is out of credits. The keyring's list of runs says which | Set a working key, or add credits |
+| The run fails with what OpenRouter said | The key was refused, or the account is out of credits: the keyring's list of runs says which. Any other failure is OpenRouter's or the model's provider's | Set a working key, add credits, or try again |
+| The same, with the `status` 429 | The account is limited, and OpenRouter did not say how long, or said the `seconds` shown, more than `max_wait_seconds` leaves | Try again later, or make an agent with a higher `max_wait_seconds` |
+| The agent does not start, and the error names an argument | An argument is missing, or is one the agent does not take | Give the three required ones, and check the others' names |
 
 Source: [github.com/WiggidyW/diverge-openrouter-unofficial](https://github.com/WiggidyW/diverge-openrouter-unofficial),
 in the folder [`openrouter-unofficial-agent`](https://github.com/WiggidyW/diverge-openrouter-unofficial/tree/main/openrouter-unofficial-agent).

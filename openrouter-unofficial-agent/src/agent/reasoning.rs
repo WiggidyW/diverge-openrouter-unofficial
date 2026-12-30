@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// How much the model should reason before answering, and how much of
 /// that reasoning to report.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
 pub struct Reasoning {
     /// Whether to reason at all.
     #[serde(default, skip_serializing_if = "Option::is_none")]

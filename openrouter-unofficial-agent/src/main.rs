@@ -61,7 +61,6 @@ mod request;
 #[allow(dead_code)]
 mod response;
 mod serde_util;
-mod stream_once;
 
 use std::convert::Infallible;
 use std::io::Write as _;
@@ -437,8 +436,11 @@ async fn reported(told: &Told, error: Option<&r#loop::Error>, spoke: bool) {
 /// of the error OpenRouter sends in the stream.
 fn status(error: &r#loop::Error) -> Option<keyring::Status> {
     let code = match error {
-        r#loop::Error::Fetch(fetch::Error::BadStatus { code, .. }) => Some(code.as_u16()),
-        r#loop::Error::Fetch(fetch::Error::Provider(provider)) => provider.error.code,
+        r#loop::Error::Fetch(fetch::Error::BadStatus { code, .. }) => Some(i64::from(code.as_u16())),
+        r#loop::Error::Fetch(fetch::Error::Provider(provider)) => match &provider.error.code {
+            Some(fetch::Code::Status(code)) => Some(*code),
+            _ => None,
+        },
         _ => None,
     };
     match code {

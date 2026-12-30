@@ -1623,6 +1623,7 @@ dependencies = [
  "diverge-sdk",
  "eventsource-stream",
  "futures-util",
+ "httpdate",
  "indexmap",
  "mime2ext",
  "reqwest 0.12.28",

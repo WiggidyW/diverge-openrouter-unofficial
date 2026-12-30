@@ -17,6 +17,7 @@ use super::{ContextCompression, Provider, Reasoning, Stop, Verbosity};
 // A run asks the keyring for it, and it goes out as the bearer token
 // of every fetch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
 pub struct Agent {
     /// The model to route to, in OpenRouter's `vendor/name` form.
     pub model: String,
@@ -24,6 +25,11 @@ pub struct Agent {
     /// id.
     #[schemars(length(equal = 64), pattern(r"^[0-9a-f]{64}$"))]
     pub keyring: String,
+    /// The most seconds one call to the model may spend waiting, in
+    /// all, where OpenRouter limits the account and says how long to
+    /// wait. A wait that would go past it fails the run at once; `0`
+    /// never waits.
+    pub max_wait_seconds: u64,
     /// The system prompt's text, sent as the conversation's leading
     /// message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,6 +115,28 @@ mod tests {
         for id in ["", "my-keyring", &"a".repeat(63), &"a".repeat(65), &"A1".repeat(32), &"g".repeat(64), &format!("sha256:{}", "a".repeat(57))] {
             assert!(of(id).refused().is_some(), "{id}");
         }
-        assert!(serde_json::from_str::<Agent>(r#"{"model":"vendor/name"}"#).is_err());
+    }
+
+    #[test]
+    fn what_is_missing_or_unknown_is_refused() {
+        let whole = serde_json::json!({ "model": "vendor/name", "keyring": "a1".repeat(32), "max_wait_seconds": 600 });
+        let read = |value: &serde_json::Value| serde_json::from_value::<Agent>(value.clone());
+        assert!(read(&whole).is_ok());
+        for member in ["model", "keyring", "max_wait_seconds"] {
+            let mut without = whole.clone();
+            without.as_object_mut().expect("an object").remove(member);
+            assert!(read(&without).is_err(), "{member}");
+        }
+        for (member, value) in [
+            ("keyring_manager", serde_json::json!(true)),
+            ("temprature", serde_json::json!(1)),
+            ("max_wait_seconds", serde_json::json!(-1)),
+            ("reasoning", serde_json::json!({ "efort": "low" })),
+            ("provider", serde_json::json!({ "onyl": ["a"] })),
+        ] {
+            let mut with = whole.clone();
+            with[member] = value;
+            assert!(read(&with).is_err(), "{member}");
+        }
     }
 }
