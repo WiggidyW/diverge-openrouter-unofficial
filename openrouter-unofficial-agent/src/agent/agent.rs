@@ -12,19 +12,18 @@ use super::{ContextCompression, Provider, Reasoning, Stop, Verbosity};
 // The widest parameter set of any upstream, because OpenRouter fronts
 // many providers and exposes what each of them accepts.
 //
-// The OpenRouter API key is in the agent's keyring, a tool every agent
-// of this image declares and shares: see [`keyring`](crate::keyring).
+// The OpenRouter API key is in the agent's keyring, a tool the
+// agent names: see [`keyring`](crate::keyring).
 // A run asks the keyring for it, and it goes out as the bearer token
 // of every fetch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
 pub struct Agent {
     /// The model to route to, in OpenRouter's `vendor/name` form.
     pub model: String,
-    /// Whether the agent itself may change the credential it signs in
-    /// with: set the API key, and list the runs made on it. With
-    /// `false` it signs in from its keyring and cannot change what is
-    /// in it.
-    pub keyring_manager: bool,
+    /// The keyring the agent signs in from, by its tool template's
+    /// id.
+    #[schemars(length(equal = 64), pattern(r"^[0-9a-f]{64}$"))]
+    pub keyring: String,
     /// The system prompt's text, sent as the conversation's leading
     /// message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -87,4 +86,29 @@ pub struct Agent {
     /// What to do when the request exceeds the context window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_compression: Option<ContextCompression>,
+}
+
+impl Agent {
+    /// What is wrong with the agent as it is written, or `None` where
+    /// nothing is.
+    pub fn refused(&self) -> Option<String> {
+        let id = &self.keyring;
+        let written = id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        (!written).then(|| format!("`keyring` is a tool template's id, 64 lowercase hexadecimal characters, and {id:?} is not"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_keyring_is_required_and_named_by_its_template_id() {
+        let of = |keyring: &str| Agent { model: "vendor/name".to_owned(), keyring: keyring.to_owned(), ..Agent::default() };
+        assert_eq!(of(&"a1".repeat(32)).refused(), None);
+        for id in ["", "my-keyring", &"a".repeat(63), &"a".repeat(65), &"A1".repeat(32), &"g".repeat(64), &format!("sha256:{}", "a".repeat(57))] {
+            assert!(of(id).refused().is_some(), "{id}");
+        }
+        assert!(serde_json::from_str::<Agent>(r#"{"model":"vendor/name"}"#).is_err());
+    }
 }

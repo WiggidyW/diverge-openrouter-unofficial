@@ -13,9 +13,12 @@
         "description": "The model to route to, in OpenRouter's `vendor/name` form.",
         "type": "string"
       },
-      "keyring_manager": {
-        "description": "Whether the agent itself may change the credential it signs in\nwith: set the API key, and list the runs made on it. With\n`false` it signs in from its keyring and cannot change what is\nin it.",
-        "type": "boolean"
+      "keyring": {
+        "description": "The keyring the agent signs in from, by its tool template's\nid.",
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[0-9a-f]{64}$"
       },
       "system_prompt": {
         "description": "The system prompt's text, sent as the conversation's leading\nmessage.",
@@ -185,7 +188,7 @@
     },
     "required": [
       "model",
-      "keyring_manager"
+      "keyring"
     ],
     "$defs": {
       "Stop": {
@@ -463,24 +466,54 @@ account.
 
 ## Setting it up
 
-### 1. Make the agent
+### 1. Make its keyring
 
-```bash
-diverge run agents templates create '{
+The agent signs in from a keyring: a tool of
+[`openrouter-unofficial-keyring`](https://diverge.network/registry/ronald/openrouter-unofficial-keyring).
+Make a tool template:
+
+```json
+{
+  "image": {"digest": "sha256:<the keyring image's digest>",
+            "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-keyring"}]},
+  "extra_memory": 0,
+  "extra_disk": 0,
+  "arguments": {"openrouter_agent_digest": "sha256:<this image's digest>"},
+  "authorizer": "none"
+}
+```
+
+Attach it to the agent you will keep the API key through, such as a
+Citizen. Then send that agent the key, and ask it to call
+`openrouter-unofficial-keyring_set_openrouter_api_key` with it.
+
+- **The keyring exists once an agent has it**, and an OpenRouter agent
+  cannot run until it holds the key.
+- **This is done once.** Any number of OpenRouter agents sign in from
+  one keyring.
+- **The key is then in that agent's messages and its log.**
+
+### 2. Make the agent
+
+Make an agent template, and an agent from it:
+
+```json
+{
+  "type": "agent",
   "image": {"digest": "sha256:<this image's digest>",
             "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-agent"}]},
   "extra_memory": 0,
   "extra_disk": 0,
-  "arguments": {"model": "<vendor/name>", "keyring_manager": false}
-}'
-# {"created":"<agent template id>"}
-diverge run agents create '{"template":"<agent template id>","name":"<name>"}'
+  "arguments": {"model": "<vendor/name>", "keyring": "<the keyring's template id>"},
+  "authorizer": {"template": "<an authorizer tool's template id>"},
+  "tools": []
+}
 ```
 
 | argument | what it is |
 |---|---|
 | `model` | The model to route to, as OpenRouter names it: `vendor/name`. Required. |
-| `keyring_manager` | `true` or `false`: whether the agent itself may change the API key it signs in with. Required. |
+| `keyring` | The keyring it signs in from, by its tool template's id. Required. |
 | `system_prompt` | Text sent as the conversation's first message. |
 | `reasoning` | How the model reasons, where it does. |
 | `verbosity` | How detailed its answers are. |
@@ -491,62 +524,14 @@ diverge run agents create '{"template":"<agent template id>","name":"<name>"}'
 Everything but the first two is optional. The schema beside this page
 has each one's values.
 
-### 2. Put your API key in its keyring
-
-Every agent made from this image signs in from one shared keyring, a
-tool of its own image. An agent cannot run until the keyring holds the
-key, so make the keyring and set the key before the first message.
-
-The keyring is filled through an agent that may use its tools: give it
-to one, such as a Citizen. An OpenRouter agent may use them only where
-its template says `"keyring_manager": true`. Make the keyring, and give
-it to that agent:
-
-```bash
-diverge run tools templates create '{
-  "image": {"digest": "sha256:07c6886e619e62ae91ce773c722a98dfbe8bf87466438516434999093cdbc51a",
-            "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-keyring"}]},
-  "extra_memory": 0,
-  "extra_disk": 0,
-  "arguments": {"openrouter_agent_digest": "sha256:<this image's digest>"}
-}'
-# {"created":"<keyring template id>"}
-diverge run agents edit '{"agent":{"name":"<that agent>"},"patch":[{"op":"add","path":"/tools/<keyring template id>","value":{}}]}'
-```
-
-Then have that agent put in the API key: send it the credential and ask
-it to call `openrouter-unofficial-keyring_set_openrouter_api_key` with
-it.
-
-```bash
-diverge run agents message '{"agent":{"name":"<that agent>"},"type":"chat","watch":true,
-  "content":[{"type":"text","text":"Call openrouter-unofficial-keyring_set_openrouter_api_key with openrouter_api_key set to <the credential>."}]}'
-```
-
-- **Copy the keyring's template as it is**, with the same digest of
-  this image you gave the agent. The agent finds its keyring by that
-  template: one that differs is another keyring, which no agent signs
-  in from.
-- **This is done once.** Every later agent of this image shares the
-  same keyring, and needs no step 2.
-- **The credential is then in that agent's messages and its log**, and
-  in your shell's history.
-
-### 3. Give it more tools
-
-The agent is served every tool its record lists. Add one with the
-tool's template id:
-
-```bash
-diverge run agents edit '{"agent":{"name":"<name>"},"patch":[{"op":"add","path":"/tools/<tool template id>","value":{}}]}'
-```
+- **`authorizer`** must let the agent use its keyring: see
+  [What it is allowed to do](#what-it-is-allowed-to-do).
+- **`tools`**: the tool templates the model is to have. More are
+  attached to the agent later. It does not need the keyring there.
 
 ## Using it
 
-```bash
-diverge run agents message '{"agent":{"name":"<name>"},"type":"chat","watch":true,
-  "content":[{"type":"text","text":"hello"}]}'
-```
+Send it a chat message.
 
 - **One agent is one conversation.** Each message continues it.
 - **It takes text, images, audio and files.** It takes no structured
@@ -556,25 +541,40 @@ diverge run agents message '{"agent":{"name":"<name>"},"type":"chat","watch":tru
 
 ## What it is allowed to do
 
-It asks to use the API of the tools it has, which is how it signs in
-from its keyring. It asks the civilization for nothing else.
+What its template's `authorizer` allows. It makes one request, and
+gives a justification with it:
 
-With `keyring_manager: true` the agent can also set the API key, and
-list the runs made on it. It is never shown the key.
+| request | what for |
+|---|---|
+| `tools/api`, of the keyring it names | to get the API key at the start of every run, and to report how the run on it ended |
+
+- **An authorizer tool** of yours has to allow `tools/api` on the
+  keyring, and no more.
+- **`"admin"`** allows it too. The model has only the tools you give the
+  agent, and no way to make a request of its own, so the agent still
+  makes no other.
+- **`"none"`** keeps the agent from signing in, so it cannot run.
+
+**To let the agent manage its API key**, give it the keyring as a tool:
+attach it, or list it in `tools`. It can then set the key, and list the
+runs made on it. It is never shown the key.
 
 ## What it keeps
 
 The conversation, for as long as the agent exists.
 
-A new release of this image is a new keyring. Agents made from another
-digest of this image do not share this one's key: do step 2 again for
-them.
+A new release of this image needs a new keyring. A keyring serves the
+agents of one digest of this image: make another for the new digest,
+and set the key in it.
 
 ## If it does not run
 
 | what you see | why | what to do |
 |---|---|---|
-| The run fails with "the keyring holds no OpenRouter API key: set one in it" | No key was set, or it was set in a keyring made from another template | Step 2 again, exactly as written. `diverge run agents get '{"agent":{"name":"<name>"}}'` shows, under `dependencies`, the id of the keyring template you made, when it is right |
+| The run fails with "the agent is not authorized to use its keyring" | Its `authorizer` refused, and what it said follows | Have the authorizer allow `tools/api` on the keyring |
+| The run fails with "the civilization has no keyring made from the template" | No agent has ever had the keyring `keyring` names | Attach the keyring to an agent, and set the key in it |
+| The run fails with "an agent of another image than the one this keyring is for" | The keyring's `openrouter_agent_digest` is another image's | Make a keyring with this image's digest |
+| The run fails with "the keyring holds no OpenRouter API key: set one in it" | No key was set in the keyring the agent names | Set the key in it |
 | The run fails with what OpenRouter said | The key was refused, or the account is out of credits. The keyring's list of runs says which | Set a working key, or add credits |
 
 Source: [github.com/WiggidyW/diverge-openrouter-unofficial](https://github.com/WiggidyW/diverge-openrouter-unofficial),

@@ -74,7 +74,6 @@ use axum::response::sse::{Event, Sse};
 use diverge_sdk::container_proxy::inside::Client;
 use diverge_sdk::container_proxy::inside::agent::enqueue;
 use diverge_sdk::container_proxy::inside::register;
-use diverge_sdk::container_proxy::inside::register::response::Response;
 use diverge_sdk::container_proxy::inside::agent::run;
 use diverge_sdk::provider::endpoints::containers::agents::run::server::response::{
     AgenticLoopChunk, NotificationChunk,
@@ -257,7 +256,7 @@ async fn run(
 
     // The key: the keyring's to hand over, asked now, and again at
     // the start of every run.
-    let credential = match keyring::credentials(&agent.model).await {
+    let credential = match keyring::credentials(&agent.keyring, &agent.model).await {
         Ok(credentials) => credentials.into_iter().next(),
         Err(error) => {
             return Err(refuse(
@@ -285,7 +284,7 @@ async fn run(
     let api_key = credential.credential.clone();
     // What the keyring is told of the run, when it is over: see
     // [`reported`].
-    let model = agent.model.clone();
+    let told = Told { keyring: agent.keyring.clone(), model: agent.model.clone(), credential };
 
     let pool = match sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -330,7 +329,7 @@ async fn run(
     {
         Ok(items) => items,
         Err(error) => {
-            reported(&credential, &model, Some(&error), false).await;
+            reported(&told, Some(&error), false).await;
             return Err(refuse(generation, StatusCode::INTERNAL_SERVER_ERROR, error.message()).await);
         }
     };
@@ -351,7 +350,7 @@ async fn run(
             None
         }
         Some(Err(error)) => {
-            reported(&credential, &model, Some(&error), false).await;
+            reported(&told, Some(&error), false).await;
             return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(error.message())));
         }
     };
@@ -382,16 +381,26 @@ async fn run(
                 }
                 Err(error) => {
                     yield Ok(event(&notification(error.message(), true)));
-                    reported(&credential, &model, Some(&error), spoke).await;
+                    reported(&told, Some(&error), spoke).await;
                     return;
                 }
             }
         }
-        reported(&credential, &model, None, spoke).await;
+        reported(&told, None, spoke).await;
     }))
 }
 
-/// Tell the keyring what became of the run on `credential`, and wait
+/// Whom a run's end is told to, and what of.
+struct Told {
+    /// The keyring, by its tool template's id.
+    keyring: String,
+    /// The agent's model.
+    model: String,
+    /// The credential the run was on.
+    credential: keyring::Credential,
+}
+
+/// Tell the keyring what became of the run on its credential, and wait
 /// for it: the last thing a run does, when everything else of it is
 /// done. The rules:
 ///
@@ -403,7 +412,7 @@ async fn run(
 ///    was not at fault, and the keyring has no status for it.
 /// 4. **The report is tried once**, and whether it got through
 ///    changes nothing: see [`keyring::report`].
-async fn reported(credential: &keyring::Credential, model: &str, error: Option<&r#loop::Error>, spoke: bool) {
+async fn reported(told: &Told, error: Option<&r#loop::Error>, spoke: bool) {
     let (status, partial) = match error {
         // Rule 1.
         None => (keyring::Status::Success, None),
@@ -414,7 +423,8 @@ async fn reported(credential: &keyring::Credential, model: &str, error: Option<&
             None => return,
         },
     };
-    keyring::report(keyring::Report { kind: credential.kind, id: credential.id, model: model.to_owned(), status, partial }).await;
+    let report = keyring::Report { kind: told.credential.kind, id: told.credential.id, model: told.model.clone(), status, partial };
+    keyring::report(&told.keyring, report).await;
 }
 
 /// What a loop's failure is, as far as the key goes: the key refused,
@@ -455,38 +465,23 @@ fn assistant_chunk(chunk: &AgenticLoopChunk) -> bool {
 ///
 /// A value this image will not take is `400`; an agent already
 /// registered is `409`, whatever the second carries — the agent
-/// never changes. `200`, with the agent's keyring and the tools its
-/// arguments list passed back as what it depends on, and the grant
-/// to reach the keyring's API, is the agent held.
-async fn register(Json(request): Json<register::request::Request>) -> Result<(StatusCode, Json<Response>), Refusal> {
-    let agent: Agent = match serde_json::from_value(request.arguments) {
+/// never changes. `204` is the agent held.
+async fn register(Json(request): Json<register::request::Request>) -> Result<StatusCode, Refusal> {
+    let agent = serde_json::from_value::<Agent>(request.arguments).map_err(|error| error.to_string());
+    let agent = match agent.and_then(|agent| agent.refused().map_or(Ok(agent), Err)) {
         Ok(agent) => agent,
         Err(error) => {
             return Err((
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
                     "kind": "agent",
-                    "error": error.to_string(),
-                })),
-            ));
-        }
-    };
-    // The agent's keyring, and nothing else: every other tool it has
-    // is one its record lists.
-    let keyring = match keyring::declare(&request.image) {
-        Ok(keyring) => keyring,
-        Err(error) => {
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({
-                    "kind": "keyring",
-                    "error": error.to_string(),
+                    "error": error,
                 })),
             ));
         }
     };
     match registration::register(agent) {
-        Ok(()) => Ok((StatusCode::OK, Json(Response { dependencies: vec![keyring], permissions: keyring::permissions() }))),
+        Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(_) => Err((
             StatusCode::CONFLICT,
             Json(serde_json::json!({
@@ -582,4 +577,22 @@ fn notification(message: Value, is_fatal: bool) -> AgenticLoopChunk {
         message,
         meta: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use diverge_sdk::shared::containers::info::Document;
+
+    use super::*;
+
+    /// The image's `.diverge/DIVERGE.md` is one Diverge accepts, and
+    /// its `schema` is what `--schema` prints.
+    #[test]
+    fn the_document_agrees_with_the_program() {
+        let document = Document::parse(include_str!("../.diverge/DIVERGE.md"), false).expect("the document is valid");
+        let document = serde_json::to_value(&document).expect("the document is JSON");
+        assert_eq!(document["type"], "agent");
+        assert_eq!(document["name"], "openrouter-unofficial-agent");
+        assert_eq!(document["schema"], serde_json::to_value(schemars::schema_for!(Agent)).expect("the schema is JSON"));
+    }
 }

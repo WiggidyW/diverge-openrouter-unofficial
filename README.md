@@ -14,12 +14,12 @@ use it:
 | image | what it is |
 |---|---|
 | [`openrouter-unofficial-agent`](openrouter-unofficial-agent/.diverge/DIVERGE.md) | The agent. You give it a model, and any of OpenRouter's sampling, reasoning and routing parameters. It takes chat, with text, images, audio and files. |
-| [`openrouter-unofficial-keyring`](openrouter-unofficial-keyring/.diverge/DIVERGE.md) | The agent's keyring: the tool that holds the OpenRouter API key. Every agent of the image shares one. |
+| [`openrouter-unofficial-keyring`](openrouter-unofficial-keyring/.diverge/DIVERGE.md) | The agent's keyring: the tool that holds the OpenRouter API key. Any number of agents share one. |
 
 What to know first:
 
 - **The API key is no argument.** You set it in the keyring once, and
-  every agent of the image signs in from it.
+  every agent that names the keyring signs in from it.
 - **Every run is charged to your OpenRouter account.**
 
 ## Images
@@ -66,12 +66,7 @@ Each image has a workflow, run by hand: on GitHub, **Actions**, then
 **release keyring** or **release agent**, then **Run workflow**.
 
 - **The version** is the `version` in the image's own `Cargo.toml`.
-- **The keyring first, then the agent.** The agent names its keyring
-  by digest: release the keyring, read its digest from the run's
-  summary, set `KEYRING_DIGEST` in
-  `openrouter-unofficial-agent/src/keyring.rs`, commit, and release
-  the agent. Then put the same digest in the
-  keyring template the agent's own `DIVERGE.md` shows.
+- **In any order.** Neither image names the other.
 - **It signs in with no secret:** each registry repository lists this
   GitHub repository as a publisher.
 - **The version of Diverge it is built for** is the version of the

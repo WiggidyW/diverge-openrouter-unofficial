@@ -1,6 +1,6 @@
 # The two halves of the unofficial OpenRouter agent: the agent image,
 # a chat-completions loop against OpenRouter, and its keyring, the
-# dependency tool that holds the API key the loop signs in with.
+# tool that holds the API key the loop signs in with.
 [workspace]
 resolver = "3"
 members = ["openrouter-unofficial-agent", "openrouter-unofficial-keyring"]
@@ -13,4 +13,4 @@ repository = "https://github.com/WiggidyW/diverge-openrouter-unofficial"
 
 [workspace.dependencies]
 # The Diverge SDK, from crates.io.
-diverge-sdk = { version = "1.1.2" }
+diverge-sdk = { version = "1.1.3" }
