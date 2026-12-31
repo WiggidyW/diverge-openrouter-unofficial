@@ -480,11 +480,12 @@ account.
 
 The agent signs in from a keyring: a tool of
 [`openrouter-unofficial-keyring`](https://diverge.network/registry/ronald/openrouter-unofficial-keyring).
-Make a tool template:
+Make a tool template. This is version 1.0.6 of the keyring, released with
+this agent:
 
 ```json
 {
-  "image": {"digest": "sha256:<the keyring image's digest>",
+  "image": {"digest": "sha256:3bd6baf52892054259bb0813d1d94b9d332b20d52c55391b2906111588742dcb",
             "references": [{"registry": "registry.diverge.network", "name": "ronald/openrouter-unofficial-keyring"}]},
   "extra_memory": 0,
   "extra_disk": 0,
